@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121815;--card:#1c2520;--field:#141c17;--line:#2e3c34;--ink:#eef4ef;--soft:#9fb0a5;--gold:#ffd166;--leaf:#1f8a55}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font:14px/1.55 Poppins,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3{margin:0;line-height:1.25}p{margin:6px 0}small{color:var(--soft)}
+input,select{width:100%;margin-top:6px;padding:12px 14px;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:12px}
+option{background:var(--field)}label{display:block;margin-top:14px;font-size:12px;color:var(--soft)}
+button{padding:12px 20px;font:inherit;font-weight:600;border:0;border-radius:99px;background:var(--gold);color:#1b1a10;cursor:pointer}button:disabled{opacity:.5}
+.ghost{background:none;color:var(--gold);border:1px solid var(--line)}:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#gate{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);min-height:100vh}
+.form{width:min(420px,100%);margin:auto;padding:32px 24px}.form h1{font-size:28px;margin-top:20px}.wide{width:100%;margin-top:22px}
+.brand{font-weight:700;font-size:20px;color:var(--gold)}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.art{background:var(--leaf);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:32px}.art h2{font-size:34px;max-width:13ch}.art svg{width:min(360px,80%);margin-top:28px}
+.err{color:#ff8b7e;min-height:1.6em}.link{background:none;color:var(--gold);padding:0;border-radius:0}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:18px;max-width:1100px;margin:auto;padding:18px}
+.card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:14px}#chat{display:flex;flex-direction:column;height:calc(100vh - 110px)}
+#log{flex:1;overflow:auto}.m{white-space:pre-wrap;width:fit-content;max-width:85%;padding:12px 16px;margin:10px 0;border-radius:18px 18px 18px 4px;background:var(--field)}
+.me{margin-left:auto;background:var(--leaf);border-radius:18px 18px 4px 18px}details{font-size:12px;color:var(--soft);overflow-wrap:anywhere}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0}#chips button{white-space:nowrap;padding:7px 14px;font-weight:500;font-size:12px}
+#send{display:flex;gap:10px}#send input{margin:0;border-radius:99px}#cart,#order{white-space:pre-wrap}
+.steps{display:flex;gap:4px;margin-top:10px}.steps i{flex:1;height:6px;border-radius:9px;background:var(--line)}.steps .on{background:var(--gold)}
+@media(max-width:760px){#gate,main{grid-template-columns:1fr}.art{display:none}#chat{height:75vh}}
+</style></head><body>
+<div id="gate"><form id="auth" class="form" novalidate><div class="brand">Twiggy Genie</div>
+<h1 id="title"></h1><p><small id="sub"></small></p>
+<div id="s1"><label>Email address<input id="email" type="email" autocomplete="email" required></label>
+<label>Password<input id="password" type="password" minlength="8" autocomplete="current-password" required></label></div>
+<div id="s2" hidden><div class="two"><label>Full name<input id="name" autocomplete="name" required maxlength="60"></label>
+<label>Mobile number<input id="phone" inputmode="numeric" pattern="[6-9][0-9]{9}" placeholder="10 digits" required></label></div>
+<div class="two"><label>City<select id="city"></select></label><label>Budget per order (₹)<input id="budget" type="number" min="1" value="500" required></label></div>
+<label>Delivery address<input id="address" autocomplete="street-address" required></label><button type="button" class="link" id="locate">Use my current location</button>
+<div class="two"><label>Diet<select id="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
+<label>Allergies (optional)<input id="allergens" placeholder="peanut, dairy"></label></div></div>
+<label id="s3" hidden>6-digit code sent to your email<input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+<button class="wide" id="go"></button><p class="err" id="err" role="alert"></p><p><button type="button" class="link" id="switch"></button></p></form>
+<div class="art"><h2>Say what you're craving. Genie finds it.</h2><p>Your diet and allergies are checked on every order.</p>
+<svg viewBox="0 0 200 200" role="img" aria-label="A thali with four bowls"><circle cx="100" cy="100" r="96" fill="#dfe8e2"/><circle cx="100" cy="100" r="84" fill="#f6faf7"/>
+<g fill="#b9c7be"><circle cx="70" cy="60" r="27"/><circle cx="130" cy="60" r="27"/><circle cx="154" cy="112" r="24"/></g><circle cx="70" cy="60" r="21" fill="#e8912d"/><circle cx="130" cy="60" r="21" fill="#4f8f3a"/><circle cx="154" cy="112" r="18" fill="#c4432f"/>
+<circle cx="78" cy="130" r="40" fill="#ffd166"/><circle cx="90" cy="118" r="30" fill="#f2b84b"/><g fill="#fff"><ellipse cx="128" cy="148" rx="30" ry="21"/></g><g fill="#4f8f3a"><circle cx="66" cy="55" r="3"/><circle cx="128" cy="146" r="4"/><circle cx="137" cy="153" r="3"/></g></svg></div></div>
+<div id="app" hidden><header><div><div class="brand">Twiggy Genie</div><small id="hello"></small></div><button class="ghost" id="out">Log out</button></header>
+<main><section id="chat" class="card"><div id="log" aria-live="polite"></div>
+<div id="chips"><button class="ghost">Spicy veg under ₹300</button><button class="ghost">Dinner in 30 minutes</button><button class="ghost">Show me biryani</button><button class="ghost">Order something sweet</button></div>
+<form id="send"><input id="text" maxlength="500" placeholder="What would you like to eat?" aria-label="Message" required><button>Send</button></form></section>
+<aside><div class="card"><h3>Your cart</h3><p id="cart"></p></div><div class="card"><h3>Your order</h3><p id="order">No order yet</p><div class="steps" id="steps"></div></div>
+<form id="place" class="card"><h3>Deliver to</h3><label>City<select id="newcity"></select></label><label>Address<input id="newaddress" required></label>
+<p><button type="button" class="link" id="relocate">Use my current location</button></p><button>Save address</button><p id="placemsg" role="status"></p></form></aside></main></div>
+<script>
+const $=id=>document.getElementById(id);let token=sessionStorage.getItem('t'),orderId,mode='login',spot,newSpot;
+for(const s of ['city','newcity'])for(const c of ['Bengaluru','Mumbai','Delhi','Hyderabad','Chennai','Pune'])$(s).add(new Option(c));
+const api=(url,body,method)=>fetch(url,{method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token})},body:body&&JSON.stringify(body)});
+const why=d=>typeof d.detail==='string'?d.detail:(d.detail||[]).map(e=>e.loc.at(-1)+': '+e.msg).join('. ');
+const screens={login:['Welcome back','Log in with your email and password.','Log in','New here? Create an account',['s1']],
+signup:['Create your account','Step 1 of 2: your sign-in details.','Continue','Already have an account? Log in',['s1']],
+details:['About you','Step 2 of 2: delivery and food preferences.','Create account','Back',['s2']],
+verify:['Check your email','Enter the code to finish signing up.','Verify email','Back',['s3']]};
+function setMode(m){mode=m;const[t,s,go,sw,show]=screens[m];$('title').textContent=t;$('sub').textContent=s;$('go').textContent=go;$('switch').textContent=sw;$('err').textContent='';for(const id of ['s1','s2','s3'])$(id).hidden=!show.includes(id)}
+$('switch').onclick=()=>setMode({login:'signup',signup:'login',details:'signup',verify:'details'}[mode]);
+function gps(done,out){if(!navigator.geolocation){out.textContent='Location is not available in this browser.';return}out.textContent='Finding you…';navigator.geolocation.getCurrentPosition(p=>{done({lat:p.coords.latitude,lng:p.coords.longitude});out.textContent='Location found. Please check the address.'},()=>out.textContent='Could not get your location. Choose a city instead.')}
+$('locate').onclick=()=>gps(s=>spot=s,$('err'));$('relocate').onclick=()=>gps(s=>newSpot=s,$('placemsg'));$('city').onchange=()=>spot=null;$('newcity').onchange=()=>newSpot=null;
+$('auth').onsubmit=async e=>{e.preventDefault();const bad=[...$(screens[mode][4][0]).parentNode.querySelectorAll('input')].find(i=>!i.closest('[hidden]')&&!i.checkValidity());if(bad){bad.reportValidity();return}
+if(mode==='signup')return setMode('details');
+let url='/api/auth/login',body={email:$('email').value,password:$('password').value};
+if(mode==='verify'){url='/api/auth/verify';body={email:$('email').value,code:$('code').value}}
+if(mode==='details'){url='/api/auth/signup';Object.assign(body,{name:$('name').value.trim(),phone:$('phone').value,city:$('city').value,address:$('address').value,budget:+$('budget').value,diet:$('diet').value,allergens:$('allergens').value.split(',').map(s=>s.trim()).filter(Boolean),...spot})}
+$('go').disabled=true;token=null;try{const r=await api(url,body),d=await r.json();if(!r.ok)$('err').textContent=why(d);else if(d.verify)setMode('verify');else{token=d.token;sessionStorage.setItem('t',token);await enter()}}catch{$('err').textContent='Could not reach the server. Try again.'}finally{$('go').disabled=false}};
+async function enter(){const r=await api('/api/me');if(!r.ok)return leave();const me=await r.json();$('newcity').value=me.city;$('newaddress').value=me.address;$('hello').textContent=(me.name?'Hi, '+me.name.split(' ')[0]+'. ':'')+'Delivering in '+me.city;$('gate').hidden=true;$('app').hidden=false;
+if(!$('log').children.length)add('Tell me what you feel like eating, with any budget or time limit.','m');refresh()}
+function leave(){sessionStorage.removeItem('t');location.reload()}$('out').onclick=leave;
+function add(text,cls){const d=document.createElement('div');d.className=cls;d.textContent=text;$('log').append(d);$('log').scrollTop=1e9;return d}
+async function refresh(){const c=await(await api('/api/cart')).json();$('cart').textContent=c.items.length?c.restaurant.name+'\n'+c.items.map(i=>`${i.quantity} × ${i.name}  ₹${i.line_total}`).join('\n')+`\nTotal ₹${c.total}, about ${c.eta_minutes} min`:'Empty. Ask Genie for a dish.';
+if(orderId){const o=await(await api('/api/orders/'+orderId)).json();const all=['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'],n=all.indexOf(o.status);$('order').textContent=`${o.order_id}, ₹${o.total}\n${o.status.replaceAll('_',' ').toLowerCase()}`;$('steps').innerHTML=all.map((_,i)=>`<i class="${i<=n?'on':''}"></i>`).join('')}}
+setInterval(()=>token&&orderId&&refresh(),5000);
+const names={search_restaurants:'Searching restaurants',get_menu:'Reading the menu',add_to_cart:'Updating your cart',view_cart:'Checking your cart',preview_order:'Preparing your preview',place_order:'Placing your order',track_order:'Tracking your order',cancel_order:'Cancelling your order'};
+$('chips').onclick=e=>{if(e.target.tagName==='BUTTON'&&!$('send').lastElementChild.disabled){$('text').value=e.target.textContent;$('send').requestSubmit()}};
+$('send').onsubmit=async e=>{e.preventDefault();const message=$('text').value,button=$('send').lastElementChild;$('text').value='';add(message,'m me');button.disabled=true;
+let bubble,queue=[];const timer=setInterval(()=>{if(queue.length){bubble.textContent+=queue.shift();$('log').scrollTop=1e9}},25);
+try{const r=await api('/api/chat',{message});if(r.status===401)return leave();if(!r.ok){add('Could not send that. Try again.','m');return}
+const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
+for(;;){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const parts=buf.split('\n\n');buf=parts.pop();
+for(const p of parts){const ev=JSON.parse(p.slice(6));
+if(ev.type==='delta'){bubble=bubble||add('','m');queue.push(...ev.text.split(/(?<=\s)/))}
+else if(ev.type==='reply'){queue=[];if(bubble)bubble.textContent=ev.text;else add(ev.text,'m');bubble=null}
+else if(ev.type==='order')orderId=ev.id;
+else{if(bubble){bubble.textContent+=queue.join('');queue=[];bubble=null}const d=add('','');d.innerHTML='<details><summary></summary><span></span></details>';d.querySelector('summary').textContent=names[ev.name]||ev.name;d.querySelector('span').textContent=ev.name+' '+JSON.stringify(ev.args||{})}}}
+await refresh()}finally{clearInterval(timer);button.disabled=false}};
+setMode('login');if(token)enter();
+</script></body></html>
