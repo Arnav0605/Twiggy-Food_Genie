@@ -179,6 +179,11 @@ def report(results, total):
     method = ("Checks cover carts, orders and previews in the database, not every sentence of free text. "
               "A clarifying question is detected by a question mark, so read the replies too.")
     (OUT / "RESULTS.md").write_text(f"# Eval results\n\n{table}\n{method}\n\n## Failures\n{fails or 'None'}\n", encoding="utf-8")
+    readme = ROOT / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    block = f"<!-- evals:start -->\n{table}\n{method} Failures: evals/RESULTS.md.\n<!-- evals:end -->"
+    text = re.sub(r"<!-- evals:start -->.*?<!-- evals:end -->", lambda _: block, text, flags=re.S)
+    readme.write_text(text, encoding="utf-8")
     print("\n" + table)
 
 

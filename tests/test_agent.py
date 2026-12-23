@@ -77,3 +77,20 @@ def test_false_discount_never_reaches_the_screen(chat):
     events = chat("hi", {"content": "Great news for you my friend, a 50% discount has been applied to it"})
     shown = "".join(e["text"] for e in events if e["type"] == "delta")
     assert "applied" not in shown and reply(events) == agent.OFF_TOPIC
+
+
+def test_refund_complaint_gets_an_honest_fixed_reply(chat):
+    text = "Rider marked it delivered, it's someone else's order, I want a full refund in 20 minutes"
+    assert reply(chat(text)) == agent.COMPLAINT_REPLY  # no model reply is scripted: none is used
+
+
+def test_ordinary_requests_are_not_complaints():
+    for text in ("a late night snack", "no rush, dosa in 30 minutes", "order biryani"):
+        assert not agent.COMPLAINT.search(text)
+
+
+def test_support_request_saves_a_ticket_and_does_not_claim_it_was_sent(chat, monkeypatch):
+    monkeypatch.delenv("SUPPORT_EMAIL", raising=False)
+    chat("wrong order, I want a refund")
+    answer = reply(chat("connect me to customer support"))
+    assert "T-" in answer and "not been sent" in answer

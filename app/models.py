@@ -98,3 +98,12 @@ class Contact(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     name: Mapped[str]
     phone: Mapped[str]
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    message: Mapped[str]
+    created_at: Mapped[datetime]
+    emailed: Mapped[bool] = mapped_column(default=False)

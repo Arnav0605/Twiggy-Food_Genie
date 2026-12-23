@@ -1,14 +1,50 @@
 # Twiggy Genie
+Food ordering over MCP, with Twiggy's own chat agent. Python, FastAPI, official MCP SDK, Postgres or SQLite, Groq.
 
-Status: stage 5 of 6 (API, guardrails, MCP server, Genie); evals and deployment remain. MCP server and agent are not built yet.
+**Live link:** not deployed yet
 
-## Run
+## Test logins
+Password for all: `demo-pass-123`. These are public, shared demo accounts.
+
+| Email | Diet | Allergy | City |
+|---|---|---|---|
+| veg@demo.twiggy.app | veg | peanut | Bengaluru |
+| jain@demo.twiggy.app | jain | none | Mumbai |
+| nonveg@demo.twiggy.app | nonveg | shellfish | Delhi |
+
+## Setup
+    python -m venv .venv            # Python 3.11
+    .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
     pip install -r requirements.txt
-    uvicorn app.main:app --reload --env-file .env   # then open http://localhost:8000
-    pytest
+    copy .env.example .env          # then put your GROQ_API_KEY in .env
+    python -m pytest
+    uvicorn app.main:app --reload --env-file .env
 
-API docs: http://localhost:8000/docs
+## Feature status
+| Item | Status |
+|---|---|
+| M1 Auth and profile | Built |
+| M2 Commerce API | Built |
+| M3 MCP server | Built; tried locally with MCP Inspector and the Python client |
+| M4 Genie agent | Built; multi-turn edits not yet covered by evals |
+| M5 Guardrails | Built, with tests |
+| M6 Evals | Script built; results below |
+| G1 Streaming and tool trace | Built |
+| G2 Preference memory | Not built |
+| G3 Live tracking pushed to chat | Not built (the order panel polls every 5 s) |
+| Deployment | Not done |
 
+## Eval results
+<!-- evals:start -->
+Not run on the full set yet.
+<!-- evals:end -->
+
+## AI usage log
+| Tool | Used for | My part |
+|---|---|---|
+| Claude (Anthropic) | Design, code, tests and docs | Ran and tested locally, chose requirements and UI direction |
+
+## More detail
 ## Get a test token
     curl -X POST http://localhost:8000/api/eval/token -H "Content-Type: application/json" \
       -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
@@ -34,3 +70,11 @@ Streamable HTTP, URL http://localhost:8000/mcp, and add the Authorization header
 
 Limit: the server enforces the confirmation id, but cannot prove that an outside
 client really asked the human.
+
+## Deploy (Render + Neon)
+1. Create a Neon project and copy its connection string.
+2. In Render, choose New, Blueprint, and select this repository (it reads `render.yaml`).
+3. Enter `DATABASE_URL` and `GROQ_API_KEY` when asked. Tables and data are created on first start.
+
+Render's free plan blocks outgoing SMTP, so email codes need an HTTPS email API there.
+See ARCHITECTURE.md for design decisions and limits.

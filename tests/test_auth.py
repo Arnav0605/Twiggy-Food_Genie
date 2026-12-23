@@ -62,3 +62,9 @@ def test_change_location(client):
     assert moved.json()["city"] == "Delhi"
     far = {"address": "x", "lat": 26.84, "lng": 75.56}  # Jaipur is not served
     assert client.put("/api/me", json=far, headers=auth).status_code == 422
+
+
+def test_readme_demo_logins_work(client):
+    for name in ("veg", "jain", "nonveg"):
+        body = {"email": f"{name}@demo.twiggy.app", "password": "demo-pass-123"}
+        assert client.post("/api/auth/login", json=body).status_code == 200
