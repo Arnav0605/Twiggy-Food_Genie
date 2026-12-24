@@ -1,7 +1,7 @@
-# Twiggy Genie
+﻿# Twiggy Genie
 Food ordering over MCP, with Twiggy's own chat agent. Python, FastAPI, official MCP SDK, Postgres or SQLite, Groq.
 
-**Live link:** not deployed yet
+**Live link:** https://twiggy-genie-bnjw.onrender.com
 
 ## Test logins
 Password for all: `demo-pass-123`. These are public, shared demo accounts.
@@ -32,7 +32,7 @@ Password for all: `demo-pass-123`. These are public, shared demo accounts.
 | G1 Streaming and tool trace | Built |
 | G2 Preference memory | Not built |
 | G3 Live tracking pushed to chat | Not built (the order panel polls every 5 s) |
-| Deployment | Not done |
+| Deployment | Live on Render with Neon |
 
 ## Eval results
 <!-- evals:start -->
