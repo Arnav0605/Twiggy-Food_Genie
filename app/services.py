@@ -6,13 +6,15 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from difflib import get_close_matches
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from .auth import now
 from .models import CartItem, Confirmation, Dish, Order, Restaurant
 
 SPEED_KMPH, HIGH_VALUE, CONFIRM_MINUTES, MAX_QTY = 25, 2000, 5, 50
 STEP_SECONDS = int(os.getenv("STEP_SECONDS", "30"))
 ENFORCE_HOURS = os.getenv("ENFORCE_HOURS", "false").lower() == "true"
+# The dataset has no course column, so desserts are listed by name.
+DESSERTS = ("Gulab Jamun", "Rasmalai", "Chocolate Brownie", "Fruit Custard", "Peanut Chikki")
 STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -81,8 +83,12 @@ def search(db, user, query=None, cuisine=None, veg=None, max_price=None, min_rat
             q = q.where(condition(value))
     if veg:
         q = q.where(Dish.veg_type == "veg")
-    if query:
-        q = q.where(Dish.name.icontains(query.strip(), autoescape=True))
+    word = (query or "").strip().lower()
+    if word in ("dessert", "desserts", "sweet", "sweets"):
+        q = q.where(or_(*(Dish.name.startswith(name) for name in DESSERTS)))
+    elif word:  # a dish name or a restaurant name
+        q = q.where(or_(Dish.name.icontains(word, autoescape=True),
+                        Restaurant.name.icontains(word, autoescape=True)))
     found = {}
     for d, r in db.execute(q.order_by(Dish.rating.desc(), Dish.price, Dish.id)):
         eta = d.prep_minutes + travel_minutes(user, r)

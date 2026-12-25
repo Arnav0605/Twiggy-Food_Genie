@@ -98,3 +98,12 @@ def test_allergy_added_later_is_enforced(client):
     found = client.get("/api/restaurants", headers=user).json()
     for d in (d for r in found for d in r["dishes"]):
         assert "peanut" not in d["allergens"] and "does not list: peanut" in d["allergen_note"]
+
+
+def test_search_desserts_and_restaurant_names(client):
+    user = login(client, diet="veg")
+    found = client.get("/api/restaurants?query=dessert&max_price=150", headers=user).json()
+    assert found and all(d["name"].startswith(services.DESSERTS) for r in found for d in r["dishes"])
+    assert client.get("/api/restaurants?query=Spice House 7", headers=user).json() == []
+    name = client.get("/api/restaurants", headers=user).json()[0]["name"]
+    assert name in [r["name"] for r in client.get(f"/api/restaurants?query={name}", headers=user).json()]

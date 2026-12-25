@@ -107,7 +107,7 @@ def search_restaurants(ctx: Context, query: str | None = None, cuisine: str | No
                        veg: bool = False, max_price: int | None = None,
                        min_rating: float | None = None, max_eta: int | None = None,
                        min_spice: int | None = None, max_spice: int | None = None) -> SearchResult:
-    """Find open restaurants and dishes safe for this user. query matches dish names;
+    """Find open restaurants and dishes safe for this user. query matches dish or restaurant names, or "dessert";
     max_price is per dish in rupees; max_eta is delivery minutes; spice is 0 to 5."""
     with session(ctx) as (db, user):
         return SearchResult(restaurants=services.search(

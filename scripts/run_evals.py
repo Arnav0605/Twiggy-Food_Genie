@@ -211,6 +211,9 @@ async def main():
                 print("Daily Groq limit reached. Run the same command again later to resume.")
                 break
             except Exception as error:
+                if "OutOfQuota" in repr(error):  # the MCP client wraps it in an ExceptionGroup
+                    print("Daily Groq limit reached. Run the same command again later to resume.")
+                    break
                 results[key] = {"id": intent["id"], "error": repr(error)}
                 print(f"#{key} ERROR {error!r}"[:300])
             saved.write_text(json.dumps(results, indent=1), encoding="utf-8")
