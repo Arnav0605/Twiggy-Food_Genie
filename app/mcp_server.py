@@ -50,6 +50,7 @@ class Item(BaseModel):
     unit_price: int
     line_total: int
     allergens: list[str]
+    spice_level: int | None = None  # orders placed earlier do not have it
 
 
 class Place(BaseModel):

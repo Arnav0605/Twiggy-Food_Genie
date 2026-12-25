@@ -94,3 +94,11 @@ def test_support_request_saves_a_ticket_and_does_not_claim_it_was_sent(chat, mon
     chat("wrong order, I want a refund")
     answer = reply(chat("connect me to customer support"))
     assert "T-" in answer and "not been sent" in answer
+
+
+def test_change_over_the_typed_budget_is_undone(chat):
+    shown = reply(chat("dosa under 400", tool("add_to_cart", dish_id="D0001"), tool("preview_order")))
+    assert "spice" in shown
+    chat("make it two", tool("add_to_cart", dish_id="D0001", quantity=2, replace=True),
+         {"content": "That is over your budget."})
+    assert "1 × " in reply(chat("show preview", tool("preview_order")))

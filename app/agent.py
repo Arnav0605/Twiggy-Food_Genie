@@ -115,7 +115,7 @@ async def llm_stream(model, messages, tools):
 def read_request(state, user_id, text) -> list[str]:
     """Limits and allergies are taken from the user's words by code, not left to the model."""
     low = text.lower()
-    if m := re.search(r"(?:under|below|less than|max)\s*(?:₹|rs\.?\s*)?(\d{2,5})(?!\d|\s*min)", low.replace(",", "")):
+    if m := re.search(r"(?:under|below|less than|max|budget(?: is| of)?)\s*(?:₹|rs\.?\s*)?(\d{2,5})(?!\d|\s*min)", low.replace(",", "")):
         state["limits"]["max_total"] = int(m[1])
     if m := re.search(r"(\d{1,3})\s*min", low):
         state["limits"]["max_eta"] = int(m[1])
@@ -147,7 +147,7 @@ def compact(name, data):
 
 
 def preview_text(p) -> str:
-    lines = [f"{i['quantity']} × {i['name']}: ₹{i['line_total']}" for i in p["items"]]
+    lines = [f"{i['quantity']} × {i['name']} (spice {i['spice_level']}/5): ₹{i['line_total']}" for i in p["items"]]
     allergies = ", ".join(p["your_allergens"]) or "none"
     return "\n".join([f"Order from {p['restaurant']['name']}:", *lines, f"Total ₹{p['total']}",
                       f"Estimated {p['eta_minutes']} min to {p['address']}",
@@ -255,7 +255,18 @@ async def run(user_id, token, text):
                     if name == "preview_order":
                         args = {**args, **state["limits"], "acknowledge_high_value": False}
                     yield {"type": "tool", "name": name, "args": args}
+                    before = (await call("view_cart", {}))["items"] if name == "add_to_cart" else []
                     out = {"error": "not allowed"} if name == "place_order" else await call(name, args)
+                    limit = state["limits"].get("max_total")
+                    if name == "add_to_cart" and limit and "error" not in out and out["total"] > limit:
+                        # Undo, so the cart never breaks the limit the user typed.
+                        for n, item in enumerate(before):
+                            await call("add_to_cart", {"dish_id": item["dish_id"], "quantity": item["quantity"],
+                                                       "replace": True, "clear_cart_first": n == 0})
+                        if not before:
+                            await call("add_to_cart", {"dish_id": args.get("dish_id"), "quantity": 0, "replace": True})
+                        out = {"error": f"That would make the total ₹{out['total']}, above the user's limit "
+                                        f"of ₹{limit}. The cart was not changed."}
                     if name == "preview_order" and "error" not in out:
                         if out["confirmation_id"]:
                             state["pending"] = {"kind": "place", "id": out["confirmation_id"]}

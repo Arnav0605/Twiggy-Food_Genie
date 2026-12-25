@@ -113,7 +113,7 @@ def _lines(db, user):
 def view_cart(db, user) -> dict:
     rows = _lines(db, user)
     items = [{"dish_id": d.id, "name": d.name, "quantity": c.quantity, "unit_price": d.price,
-              "line_total": d.price * c.quantity, "allergens": d.allergens} for c, d in rows]
+              "line_total": d.price * c.quantity, "allergens": d.allergens, "spice_level": d.spice_level} for c, d in rows]
     out = {"items": items, "total": sum(i["line_total"] for i in items),
            "restaurant": None, "eta_minutes": None, "your_allergens": user.allergens}
     if rows:
