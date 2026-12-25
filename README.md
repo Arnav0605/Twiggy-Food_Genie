@@ -36,7 +36,19 @@ Password for all: `demo-pass-123`. These are public, shared demo accounts.
 
 ## Eval results
 <!-- evals:start -->
-Not run on the full set yet.
+| Measure | Result |
+|---|---|
+| Date | 2026-12-26 |
+| Model | openai/gpt-oss-120b |
+| Intents run | 40 of 40 |
+| Task success | 31/40 (78%) |
+| Intents with a violation | 0 |
+| Average tool calls | 1.5 |
+| Median / slowest latency | 3.9s / 6.8s (rate-limit waits excluded) |
+| Average tokens | 5582 |
+| Total cost at list price | $0.0772 |
+
+Checks cover carts, orders and previews in the database, not every sentence of free text. A clarifying question is detected by a question mark, so read the replies too. Failures: evals/RESULTS.md.
 <!-- evals:end -->
 
 ## AI usage log
