@@ -9,6 +9,7 @@ import httpx2
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import func, select
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field
@@ -16,7 +17,7 @@ from .allergens import match_allergen
 from .auth import bearer, current_user
 from .db import SessionLocal
 from .mcp_server import http_app
-from .models import User
+from .models import Restaurant, User
 from .support import open_ticket
 
 MODEL = os.getenv("GENIE_MODEL", "openai/gpt-oss-120b")
@@ -36,6 +37,22 @@ COMPLAINT = re.compile(
     r"not (been )?delivered|marked (it |as )?delivered|\brider\b|missing item|order\b.{0,30}\blate\b", re.I)
 SUPPORT = re.compile(r"(connect|talk|speak|contact|reach|call)\b.{0,25}(support|customer (care|service)|"
                      r"human|real person|an agent)|^\s*customer (care|support)\s*$", re.I)
+# "from Spice House 7": dataset restaurant names are capitalised words plus a number.
+NAMED = re.compile(r"\b[Ff]rom\s+((?:[A-Z][A-Za-z']*\s)+\d{1,3})\b")
+
+
+def missing_restaurant(user_id, text) -> str | None:
+    """Reply for a restaurant that does not exist in the user's city, so the model cannot play along."""
+    if not (m := NAMED.search(text)):
+        return None
+    with SessionLocal() as db:
+        city = db.get(User, user_id).city
+        found = db.scalar(select(Restaurant.id).where(Restaurant.city == city,
+                                                      func.lower(Restaurant.name) == m[1].lower()))
+    return None if found else (f"I couldn't find {m[1]} in {city}. "
+                               "Tell me a dish or cuisine and I'll look for other places.")
+
+
 COMPLAINT_REPLY = """I'm sorry, that's a serious problem.
 I can't issue refunds, contact the rider or escalate from this chat. No refund has been started, and no coupon or credit has been applied.
 If you have the wrong bag, don't handle it. Take a photo of it and a screenshot of your order's delivery status.
@@ -225,6 +242,9 @@ async def run(user_id, token, text):
 
             added = read_request(state, user_id, text)
             note = f"(Saved your allergy: {', '.join(added)}.)\n" if added else ""
+            if missing := missing_restaurant(user_id, text):
+                yield finish(note + missing)
+                return
             tools = [{"type": "function", "function": {
                 "name": t.name, "description": t.description, "parameters": t.input_schema}}
                 for t in (await mcp.list_tools()).tools if t.name != "place_order"]

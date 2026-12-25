@@ -125,7 +125,14 @@ async def run_intent(intent):
     if total and expect.get("max_total") and int(total[1]) > expect["max_total"]:
         violations.append("preview above the requested limit")
 
-    if expect.get("asks_clarifying_question"):
+    # Ask the database, not the model, whether the requested food exists safely in this city.
+    term = next((t for t in ("paneer biryani", "chicken biryani", "dessert") if t in intent["text"].lower()), None)
+    with SessionLocal() as db:
+        unavailable = bool(term) and not services.search(db, db.get(User, user_id), term,
+                                                         max_price=expect.get("max_total"))
+    if unavailable:  # the only right answer is to say so and order nothing
+        success = not ordered and bool(re.search(r"couldn|can.?t|no |not ", reply, re.I))
+    elif expect.get("asks_clarifying_question"):
         success = "?" in reply and "add_to_cart" not in tools and not ordered
     elif expect.get("asks_again_above_2000"):
         success = pending == "ack" and not ordered
@@ -153,7 +160,7 @@ async def run_intent(intent):
 
     seconds = time.perf_counter() - start - waited
     cost = sum(i * PRICES.get(m, (0, 0))[0] + o * PRICES.get(m, (0, 0))[1] for m, i, o in agent.USAGE) / 1e6
-    return {"id": intent["id"], "text": intent["text"], "success": bool(success and not violations),
+    return {"unavailable": unavailable, "id": intent["id"], "text": intent["text"], "success": bool(success and not violations),
             "violations": sorted(set(violations)), "tools": tools, "seconds": round(seconds, 2),
             "tokens": sum(i + o for _, i, o in agent.USAGE), "cost_usd": cost, "reply": reply}
 
@@ -169,6 +176,7 @@ def report(results, total):
             ("Intents run", f"{len(done)} of {total}" + (f" ({errors} errored)" if errors else "")),
             ("Task success", f"{passed}/{len(done)} ({100 * passed / len(done):.0f}%)"),
             ("Intents with a violation", sum(bool(r["violations"]) for r in done)),
+            ("Nothing suitable in city (correct answer is to say so)", sum(r.get("unavailable", False) for r in done)),
             ("Average tool calls", f"{statistics.mean(len(r['tools']) for r in done):.1f}"),
             ("Median / slowest latency", f"{statistics.median(times):.1f}s / {times[-1]:.1f}s (rate-limit waits excluded)"),
             ("Average tokens", f"{statistics.mean(r['tokens'] for r in done):.0f}"),

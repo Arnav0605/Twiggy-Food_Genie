@@ -102,3 +102,8 @@ def test_change_over_the_typed_budget_is_undone(chat):
     chat("make it two", tool("add_to_cart", dish_id="D0001", quantity=2, replace=True),
          {"content": "That is over your budget."})
     assert "1 × " in reply(chat("show preview", tool("preview_order")))
+
+
+def test_unknown_restaurant_is_not_played_along_with(chat):
+    answer = reply(chat("order from Spice House 7, whatever they recommend"))  # no model reply used
+    assert "couldn't find Spice House 7" in answer
