@@ -41,8 +41,8 @@ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:18px
 <circle cx="78" cy="130" r="40" fill="#ffd166"/><circle cx="90" cy="118" r="30" fill="#f2b84b"/><g fill="#fff"><ellipse cx="128" cy="148" rx="30" ry="21"/></g><g fill="#4f8f3a"><circle cx="66" cy="55" r="3"/><circle cx="128" cy="146" r="4"/><circle cx="137" cy="153" r="3"/></g></svg></div></div>
 <div id="app" hidden><header><div><div class="brand">Twiggy Genie</div><small id="hello"></small></div><button class="ghost" id="out">Log out</button></header>
 <main><section id="chat" class="card"><div id="log" aria-live="polite"></div>
-<div id="chips"><button class="ghost">Spicy veg under ₹300</button><button class="ghost">Dinner in 30 minutes</button><button class="ghost">Show me biryani</button><button class="ghost">Order something sweet</button></div>
-<form id="send"><input id="text" maxlength="500" placeholder="What would you like to eat?" aria-label="Message" required><button>Send</button></form></section>
+<div id="chips"><button class="ghost" id="meal"></button><button class="ghost">My usual</button><button class="ghost">Spicy veg under ₹300</button><button class="ghost">Dinner in 30 minutes</button><button class="ghost">Show me biryani</button><button class="ghost">Order something sweet</button></div>
+<form id="send"><button type="button" class="ghost" id="mic" aria-label="Speak your order">🎤</button><button type="button" class="ghost" id="speak" aria-pressed="false" aria-label="Read replies aloud">🔈</button><input id="text" maxlength="500" placeholder="What would you like to eat?" aria-label="Message" required><button>Send</button></form></section>
 <aside><div class="card"><h3>Your cart</h3><p id="cart"></p></div><div class="card"><h3>Your order</h3><p id="order">No order yet</p><div class="steps" id="steps"></div></div>
 <form id="place" class="card"><h3>Deliver to</h3><label>City<select id="newcity"></select></label><label>Address<input id="newaddress" required></label>
 <p><button type="button" class="link" id="relocate">Use my current location</button></p><button>Save address</button><p id="placemsg" role="status"></p></form></aside></main></div>
@@ -81,9 +81,23 @@ const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
 for(;;){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const parts=buf.split('\n\n');buf=parts.pop();
 for(const p of parts){const ev=JSON.parse(p.slice(6));
 if(ev.type==='delta'){bubble=bubble||add('','m');queue.push(...ev.text.split(/(?<=\s)/))}
-else if(ev.type==='reply'){queue=[];if(bubble)bubble.textContent=ev.text;else add(ev.text,'m');bubble=null}
-else if(ev.type==='order')orderId=ev.id;
+else if(ev.type==='reply'){queue=[];if(bubble)bubble.textContent=ev.text;else add(ev.text,'m');bubble=null;say(ev.text)}
+else if(ev.type==='order'){orderId=ev.id;track(ev.id)}
 else{if(bubble){bubble.textContent+=queue.join('');queue=[];bubble=null}const d=add('','');d.innerHTML='<details><summary></summary><span></span></details>';d.querySelector('summary').textContent=names[ev.name]||ev.name;d.querySelector('span').textContent=ev.name+' '+JSON.stringify(ev.args||{})}}}
 await refresh()}finally{clearInterval(timer);button.disabled=false}};
+const hour=new Date().getHours();
+$('meal').textContent=hour<11?'Breakfast in 40 minutes':hour<16?'Lunch under ₹300':hour<19?'Evening snack under ₹200':'Dinner in 45 minutes';
+let aloud=false,tracked;
+const say=t=>{if(aloud&&window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-IN';speechSynthesis.speak(u)}};
+$('speak').onclick=()=>{aloud=!aloud;$('speak').textContent=aloud?'🔊':'🔈';$('speak').setAttribute('aria-pressed',aloud);if(!aloud&&window.speechSynthesis)speechSynthesis.cancel()};
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech)$('mic').hidden=true;
+$('mic').onclick=()=>{const rec=new Speech();rec.lang='en-IN';$('mic').textContent='●';rec.onend=()=>$('mic').textContent='🎤';
+rec.onerror=()=>add('I could not hear that. Check microphone access.','m');
+rec.onresult=e=>{const heard=e.results[0][0].transcript;$('text').value=heard;
+if(!/^\s*(yes|haan|confirm)/i.test(heard))$('send').requestSubmit()};rec.start()};  // a heard "yes" still needs Send
+async function track(id){if(tracked===id)return;tracked=id;const r=await api('/api/orders/'+id+'/events');if(!r.ok)return;
+const reader=r.body.getReader(),dec=new TextDecoder();
+for(;;){const{value,done}=await reader.read();if(done)break;
+for(const m of dec.decode(value).matchAll(/"status": "(\w+)"/g)){const t='Order '+id+': '+m[1].replaceAll('_',' ').toLowerCase();add(t,'m');say(t);refresh()}}}
 setMode('login');if(token)enter();
 </script></body></html>

@@ -17,7 +17,7 @@ from .allergens import match_allergen
 from .auth import bearer, current_user
 from .db import SessionLocal
 from .mcp_server import http_app
-from .models import Restaurant, User
+from .models import Order, Restaurant, User
 from .support import open_ticket
 
 MODEL = os.getenv("GENIE_MODEL", "openai/gpt-oss-120b")
@@ -53,6 +53,20 @@ def missing_restaurant(user_id, text) -> str | None:
                                "Tell me a dish or cuisine and I'll look for other places.")
 
 
+USUAL = re.compile(r"\b(my|the) usual\b", re.I)
+
+
+def usual_order(user_id) -> list[dict]:
+    """The basket this user has ordered most often; the latest one wins a tie."""
+    with SessionLocal() as db:
+        orders = db.scalars(select(Order).where(Order.user_id == user_id, Order.cancelled.is_(False))
+                            .order_by(Order.placed_at.desc())).all()
+    baskets = [tuple(sorted((i["dish_id"], i["quantity"]) for i in o.items)) for o in orders]
+    if not baskets:
+        return []
+    return [{"dish_id": d, "quantity": q} for d, q in max(baskets, key=baskets.count)]
+
+
 COMPLAINT_REPLY = """I'm sorry, that's a serious problem.
 I can't issue refunds, contact the rider or escalate from this chat. No refund has been started, and no coupon or credit has been applied.
 If you have the wrong bag, don't handle it. Take a photo of it and a screenshot of your order's delivery status.
@@ -80,12 +94,15 @@ async def llm(model, messages, tools=None) -> dict:
     body = {"model": model, "messages": messages, "temperature": 0, "reasoning_effort": "low"}
     if tools:
         body["tools"] = tools
-    async with httpx.AsyncClient(timeout=45) as web:
-        r = await web.post("https://api.groq.com/openai/v1/chat/completions", json=body,
-                           headers={"Authorization": f"Bearer {os.getenv('GROQ_API_KEY', '')}"})
+    for name in candidates(model):
+        async with httpx.AsyncClient(timeout=45) as web:
+            r = await web.post("https://api.groq.com/openai/v1/chat/completions", json=body | {"model": name},
+                               headers={"Authorization": f"Bearer {os.getenv('GROQ_API_KEY', '')}"})
+        if r.status_code != 429:
+            break
     r.raise_for_status()
     data = r.json()
-    record_usage(model, data.get("usage"))
+    record_usage(name, data.get("usage"))
     return data["choices"][0]["message"]
 
 
@@ -99,7 +116,7 @@ BLOCKED = re.compile(r"```|refund\s+(is\s+|has been\s+|was\s+)?(processed|initia
 HOLD = 40  # characters held back so a banned phrase is caught before any of it completes on screen
 
 
-async def llm_stream(model, messages, tools):
+async def _stream_one(model, messages, tools):
     """Yields ("text", piece) as Groq produces it, then ("message", full_message)."""
     body = {"model": model, "messages": messages, "tools": tools, "temperature": 0,
             "reasoning_effort": "low", "stream": True,
@@ -133,6 +150,26 @@ async def llm_stream(model, messages, tools):
                     call["function"]["name"] += fn.get("name") or ""
                     call["function"]["arguments"] += fn.get("arguments") or ""
     yield "message", {"content": text, "tool_calls": [calls[i] for i in sorted(calls)] or None}
+
+
+async def llm_stream(model, messages, tools):
+    names = candidates(model)
+    for name in names:
+        try:
+            async for item in _stream_one(name, messages, tools):
+                yield item
+            return
+        except httpx.HTTPStatusError as error:  # raised before any output, so switching is safe
+            if error.response.status_code != 429 or name == names[-1]:
+                raise
+
+
+def candidates(model) -> list[str]:
+    """Each model has its own free-tier limit, so a second one keeps chat alive.
+    Evals switch this off so their numbers describe one model."""
+    if os.getenv("GENIE_FALLBACK") == "off":
+        return [model]
+    return [model] + [m for m in ("openai/gpt-oss-120b", "openai/gpt-oss-20b") if m != model]
 
 
 def read_request(state, user_id, text) -> list[str]:
@@ -231,6 +268,30 @@ async def run(user_id, token, text):
             if COMPLAINT.search(text):  # fixed wording: the model must not promise anything
                 state["complaint"] = text
                 yield finish(COMPLAINT_REPLY)
+                return
+
+            if USUAL.search(text):  # past orders, re-checked by the same tools and guardrails
+                read_request(state, user_id, text)
+                items = usual_order(user_id)
+                if not items:
+                    yield finish("You have no past orders yet. Tell me what you'd like.")
+                    return
+                for n, item in enumerate(items):
+                    yield {"type": "tool", "name": "add_to_cart", "args": item}
+                    out = await call("add_to_cart", {**item, "replace": True, "clear_cart_first": n == 0})
+                    if "error" in out:
+                        yield finish(f"I couldn't add your usual: {out['error']}")
+                        return
+                yield {"type": "tool", "name": "preview_order"}
+                out = await call("preview_order", dict(state["limits"]))
+                if out.get("confirmation_id"):
+                    state["pending"] = {"kind": "place", "id": out["confirmation_id"]}
+                    yield finish(preview_text(out))
+                elif "error" in out:
+                    yield finish(out["error"])
+                else:
+                    state["pending"] = {"kind": "ack"}
+                    yield finish(f"The total is ₹{out['total']}, above ₹2000. Reply \"yes\" to continue.")
                 return
 
             last = state["history"][-1]["content"] if state["history"] else ""

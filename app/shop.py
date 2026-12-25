@@ -1,9 +1,12 @@
+import asyncio
+import json
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import services
 from .auth import current_user
-from .db import get_db
+from .db import SessionLocal, get_db
 from .models import User
 
 router = APIRouter(prefix="/api")
@@ -76,6 +79,24 @@ def place(body: Place, user: User = Depends(current_user), db: Session = Depends
 @router.get("/orders/{order_id}")
 def track(order_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return services.track_order(db, user, order_id)
+
+
+@router.get("/orders/{order_id}/events")
+def events(order_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Server-Sent Events: one message each time the order status changes."""
+    services.track_order(db, user, order_id)  # 404 for someone else's order
+
+    async def stream():
+        last = None
+        while last not in ("DELIVERED", "CANCELLED"):
+            with SessionLocal() as session:
+                order = services.track_order(session, user, order_id)
+            if order["status"] != last:
+                last = order["status"]
+                yield f"data: {json.dumps({'status': last})}\n\n"
+            await asyncio.sleep(2)
+
+    return StreamingResponse(stream(), media_type="text/event-stream")
 
 
 @router.post("/orders/{order_id}/cancel")

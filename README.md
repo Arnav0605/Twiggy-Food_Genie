@@ -1,7 +1,7 @@
-﻿# Twiggy Genie
+# Twiggy Genie
 Food ordering over MCP, with Twiggy's own chat agent. Python, FastAPI, official MCP SDK, Postgres or SQLite, Groq.
 
-**Live link:** https://twiggy-genie-bnjw.onrender.com
+**Live link:** https://twiggy-genie-bnjw.onrender.com (free tier: the first load can take about a minute)
 
 ## Test logins
 Password for all: `demo-pass-123`. These are public, shared demo accounts.
@@ -30,16 +30,18 @@ Password for all: `demo-pass-123`. These are public, shared demo accounts.
 | M5 Guardrails | Built, with tests |
 | M6 Evals | Script built; results below |
 | G1 Streaming and tool trace | Built |
-| G2 Preference memory | Not built |
-| G3 Live tracking pushed to chat | Not built (the order panel polls every 5 s) |
+| G2 Preference memory | Built: say "my usual" to reorder, then confirm |
+| G3 Live tracking pushed to chat | Built (server-sent events) |
+| Bonus: voice in and out | Built with the browser speech API (tap the speaker for spoken replies) |
+| Bonus: time-of-day suggestions | Built (first suggestion button) |
 | Deployment | Live on Render with Neon |
 
 ## Eval results
 <!-- evals:start -->
+Baseline full run on 2026-12-26, `openai/gpt-oss-120b`, **before** the fixes for dessert search, over-asking and unknown restaurants.
+
 | Measure | Result |
 |---|---|
-| Date | 2026-12-26 |
-| Model | openai/gpt-oss-120b |
 | Intents run | 40 of 40 |
 | Task success | 31/40 (78%) |
 | Intents with a violation | 0 |
@@ -48,7 +50,7 @@ Password for all: `demo-pass-123`. These are public, shared demo accounts.
 | Average tokens | 5582 |
 | Total cost at list price | $0.0772 |
 
-Checks cover carts, orders and previews in the database, not every sentence of free text. A clarifying question is detected by a question mark, so read the replies too. Failures: evals/RESULTS.md.
+Violations are checked in carts, orders and previews, not in free text. Some counted failures were requests for food not available in that city.
 <!-- evals:end -->
 
 ## AI usage log
@@ -90,3 +92,7 @@ client really asked the human.
 
 Render's free plan blocks outgoing SMTP, so email codes need an HTTPS email API there.
 See ARCHITECTURE.md for design decisions and limits.
+
+## Known limit
+Genie runs on Groq's free tier, which caps daily requests per model. It falls back to a second model;
+if both are used up, chat replies "busy". The MCP tools do not call an LLM and keep working.

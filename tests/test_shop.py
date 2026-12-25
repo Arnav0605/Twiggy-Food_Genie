@@ -107,3 +107,23 @@ def test_search_desserts_and_restaurant_names(client):
     assert client.get("/api/restaurants?query=Spice House 7", headers=user).json() == []
     name = client.get("/api/restaurants", headers=user).json()[0]["name"]
     assert name in [r["name"] for r in client.get(f"/api/restaurants?query={name}", headers=user).json()]
+
+
+def test_order_events_are_pushed_and_private(client, monkeypatch):
+    user, other = login(client), login(client)
+    monkeypatch.setattr(services, "STEP_SECONDS", 0.001)  # delivered at once
+    fill(client, user)
+    order = place(client, user, preview(client, user)["confirmation_id"]).json()
+    url = f"/api/orders/{order['order_id']}/events"
+    assert client.get(url, headers=other).status_code == 404
+    assert "DELIVERED" in client.get(url, headers=user).text
+
+
+def test_order_status_is_streamed_only_to_its_owner(client):
+    user, other = login(client), login(client)
+    fill(client, user)
+    order = place(client, user, preview(client, user)["confirmation_id"]).json()["order_id"]
+    assert client.get(f"/api/orders/{order}/events", headers=other).status_code == 404
+    with SessionLocal.begin() as db:
+        db.get(Order, order).placed_at -= timedelta(seconds=services.STEP_SECONDS * 10)
+    assert '"status": "DELIVERED"' in client.get(f"/api/orders/{order}/events", headers=user).text

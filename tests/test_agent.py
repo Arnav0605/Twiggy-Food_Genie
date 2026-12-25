@@ -107,3 +107,21 @@ def test_change_over_the_typed_budget_is_undone(chat):
 def test_unknown_restaurant_is_not_played_along_with(chat):
     answer = reply(chat("order from Spice House 7, whatever they recommend"))  # no model reply used
     assert "couldn't find Spice House 7" in answer
+
+
+def test_fallback_model_order(monkeypatch):
+    monkeypatch.delenv("GENIE_FALLBACK", raising=False)
+    assert agent.candidates("openai/gpt-oss-120b") == ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+    monkeypatch.setenv("GENIE_FALLBACK", "off")
+    assert agent.candidates("openai/gpt-oss-120b") == ["openai/gpt-oss-120b"]
+
+
+def test_usual_reorders_and_still_needs_yes(chat):
+    chat("order dosa", tool("add_to_cart", dish_id="D0001"), tool("preview_order"))
+    assert reply(chat("yes")).startswith("Order placed")
+    assert 'Reply "yes"' in reply(chat("my usual please"))
+    assert reply(chat("yes")).startswith("Order placed")
+
+
+def test_no_usual_without_orders(chat):
+    assert "no past orders" in reply(chat("the usual"))
